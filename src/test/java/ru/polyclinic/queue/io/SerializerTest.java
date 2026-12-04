@@ -26,7 +26,7 @@ class SerializerTest {
         return List.of(
                 new Ticket(1L, "1000", "Иван Иванович", "101", 2, "79991112233", "1234567890123456", time),
                 new HomeVisitTicket(2L, "2000", "Пётр Петрович", "102", 3, "79992223344", "2345678901234567", time, "ул. Ленина, д. 1"),
-                new ClosedTicket(3L, "3000", "Анна Сергеевна", "103", 0, "79993334455", "3456789012345678", time, null)
+                new ClosedTicket(3L, "3000", "Анна Сергеевна", "103", 0, "79993334455", "3456789012345678", time, "ул. Мира, 1")
         );
     }
 
@@ -43,7 +43,7 @@ class SerializerTest {
         assertEquals("1234567890123456", loaded.get(0).getPolicyNumber());
         assertInstanceOf(HomeVisitTicket.class, loaded.get(1));
         assertEquals("ул. Ленина, д. 1", ((HomeVisitTicket) loaded.get(1)).getAddress());
-        assertInstanceOf(ClosedTicket.class, loaded.get(2));
+        assertEquals("ул. Мира, 1", assertInstanceOf(ClosedTicket.class, loaded.get(2)).getAddressOrNull());
     }
 
     @Test void testJsonSerialization()   throws Exception { testSerializer(new JsonDataSerializer(),   "test.json"); }
@@ -81,7 +81,7 @@ class SerializerTest {
         try (DataOutputStream out = new DataOutputStream(new FileOutputStream(f))) {
             out.writeInt(0x504F4C59); out.writeInt(999);
         }
-        assertThrows(IOException.class, () -> new BinaryDataSerializer().load(f));
+        assertThrows(UnsupportedSchemaVersionException.class, () -> new BinaryDataSerializer().load(f));
     }
 
     @Test
@@ -154,5 +154,23 @@ class SerializerTest {
         assertEquals(2, result.version());
         assertEquals("79991112233", result.tickets().get(0).getPhoneNumber());
         assertEquals("Нет полиса", result.tickets().get(0).getPolicyNumber());
+    }
+
+    @Test
+    void invalidCsvHeaderCannotReplaceQueueWithEmptyImport() throws Exception {
+        Path file = tempDir.resolve("invalid.csv");
+        java.nio.file.Files.writeString(file, "unknown");
+        assertThrows(TicketCsvException.class, () -> new CsvDataSerializer().load(file.toFile()));
+    }
+
+    @Test
+    void legacyArchiveAddressSurvivesJsonImport() throws Exception {
+        File file = tempDir.resolve("archive.json").toFile();
+        JsonDataSerializer serializer = new JsonDataSerializer();
+        serializer.save(file, List.of(createTestData().get(2)));
+        String json = java.nio.file.Files.readString(file.toPath()).replace("\"address\"", "\"addressOrNull\"");
+        java.nio.file.Files.writeString(file.toPath(), json);
+        ClosedTicket ticket = assertInstanceOf(ClosedTicket.class, serializer.load(file).tickets().get(0));
+        assertEquals("ул. Мира, 1", ticket.getAddressOrNull());
     }
 }

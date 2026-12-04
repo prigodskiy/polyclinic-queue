@@ -11,6 +11,11 @@ public class DuplicateTicketException extends RuntimeException {
         this.cardNumber = cardNumber;
     }
 
+    public DuplicateTicketException(long id) {
+        super("Талон с ID " + id + " уже существует");
+        this.cardNumber = null;
+    }
+
     public String getCardNumber() {
         return cardNumber;
     }

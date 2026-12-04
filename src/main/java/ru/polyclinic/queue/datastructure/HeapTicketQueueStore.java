@@ -4,7 +4,6 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 
-import ru.polyclinic.queue.model.Editable;
 import ru.polyclinic.queue.model.Ticket;
 import ru.polyclinic.queue.model.TicketOrder;
 
@@ -38,7 +37,7 @@ public final class HeapTicketQueueStore<T extends Ticket> implements TicketQueue
     @Override
     public synchronized void add(T ticket) {
         if (ticket == null) throw new IllegalArgumentException("талон не может быть пустым");
-        if (!(ticket instanceof Editable)) throw new IllegalArgumentException("закрытый талон нельзя поставить в живую очередь");
+        if (!ticket.canEdit()) throw new IllegalArgumentException("закрытый талон нельзя поставить в живую очередь");
 
         ensureCapacity();
         heap[size] = ticket;

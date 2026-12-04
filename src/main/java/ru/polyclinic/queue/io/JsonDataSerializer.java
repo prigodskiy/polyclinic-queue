@@ -66,7 +66,7 @@ public class JsonDataSerializer implements DataSerializer {
                     throw new IOException("Неподдерживаемая версия схемы JSON: " + version);
                 }
                 if (version > CURRENT_VERSION) {
-                    throw new IOException("Файл создан в более новой версии программы (schema_version=" + version + ")");
+                    throw new UnsupportedSchemaVersionException(version);
                 }
 
                 JsonNode ticketsNode = root.get("tickets");

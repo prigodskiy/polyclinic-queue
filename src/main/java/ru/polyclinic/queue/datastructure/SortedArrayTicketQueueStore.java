@@ -2,7 +2,6 @@ package ru.polyclinic.queue.datastructure;
 
 import java.util.Arrays;
 
-import ru.polyclinic.queue.model.Editable;
 import ru.polyclinic.queue.model.Ticket;
 import ru.polyclinic.queue.model.TicketOrder;
 
@@ -30,7 +29,7 @@ public final class SortedArrayTicketQueueStore<T extends Ticket> implements Tick
     @Override
     public synchronized void add(T ticket) {
         if (ticket == null) throw new IllegalArgumentException("талон не может быть пустым");
-        if (!(ticket instanceof Editable)) throw new IllegalArgumentException("закрытый талон нельзя поставить в живую очередь");
+        if (!ticket.canEdit()) throw new IllegalArgumentException("закрытый талон нельзя поставить в живую очередь");
 
         if (size == items.length) items = Arrays.copyOf(items, items.length * 2);
 

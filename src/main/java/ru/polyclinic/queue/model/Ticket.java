@@ -60,6 +60,10 @@ public class Ticket implements Editable, java.io.Serializable {
         this.takenAt = Objects.requireNonNull(takenAt, "значение takenAt не должно быть null");
     }
 
+    public static void reserveId(long id) {
+        if (id < Long.MAX_VALUE) ID_SEQUENCE.accumulateAndGet(id + 1, Math::max);
+    }
+
     static String normalize(String value, String fieldName) {
         return Objects.requireNonNull(value, fieldName + " не должно быть null").strip();
     }

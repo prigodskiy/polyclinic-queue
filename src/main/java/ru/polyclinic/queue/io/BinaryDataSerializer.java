@@ -66,7 +66,7 @@ public class BinaryDataSerializer implements DataSerializer {
                 throw new IOException("Неподдерживаемая версия формата: " + version);
             }
             if (version > CURRENT_VERSION) {
-                throw new IOException("Файл создан в более новой версии программы (" + version + ")");
+                throw new UnsupportedSchemaVersionException(version);
             }
 
             int count = in.readInt();
@@ -74,7 +74,7 @@ public class BinaryDataSerializer implements DataSerializer {
                 throw new IOException("Повреждённый файл: отрицательное количество записей");
             }
 
-            List<Ticket> tickets = new ArrayList<>(count);
+            List<Ticket> tickets = new ArrayList<>();
             for (int i = 0; i < count; i++) {
                 TicketType type = TicketType.valueOf(in.readUTF());
                 long id = in.readLong();

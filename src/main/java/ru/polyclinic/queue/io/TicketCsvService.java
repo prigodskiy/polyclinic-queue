@@ -40,10 +40,12 @@ public class TicketCsvService {
         try (BufferedReader reader = Files.newBufferedReader(path)) {
             String headerLine = reader.readLine();
 
-            if (headerLine == null || !headerLine.contains("phone_number")) {
+            if (HEADER_V1.equals(headerLine)) {
                 fileVersion = 1;
-            } else if (!headerLine.contains("policy_number")) {
+            } else if (HEADER_V2.equals(headerLine)) {
                 fileVersion = 2;
+            } else if (!HEADER_V3.equals(headerLine)) {
+                throw new TicketCsvException(CsvErrorCode.PARSE_ERROR, "Неизвестный заголовок CSV");
             }
 
             List<String> lines = new ArrayList<>();

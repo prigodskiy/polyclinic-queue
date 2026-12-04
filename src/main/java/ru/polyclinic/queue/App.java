@@ -26,14 +26,12 @@ import javafx.scene.layout.Region;
 import javafx.stage.FileChooser;
 import javafx.stage.Stage;
 import ru.polyclinic.queue.datastructure.DuplicateTicketException;
-import ru.polyclinic.queue.io.CsvLoadResult;
 import ru.polyclinic.queue.io.CsvRowError;
 import ru.polyclinic.queue.io.DataSerializer;
 import ru.polyclinic.queue.io.CsvDataSerializer;
 import ru.polyclinic.queue.io.JsonDataSerializer;
 import ru.polyclinic.queue.io.BinaryDataSerializer;
 import ru.polyclinic.queue.io.SerializerResult;
-import ru.polyclinic.queue.model.ClosedTicket;
 import ru.polyclinic.queue.model.Ticket;
 import ru.polyclinic.queue.service.QueueService;
 import ru.polyclinic.queue.service.TicketGenerator;
@@ -69,7 +67,7 @@ public final class App extends Application {
     private TabPane tabs;
     private Button editButton;
 
-    public record AddResult(int added, int archived, int duplicates, boolean cancelled) {}
+
 
     @Override
     public void start(Stage stage) {
@@ -77,11 +75,11 @@ public final class App extends Application {
         root.setCenter(tabs());
         root.setBottom(footer());
 
-        File demo = resolveDemoFile();
-        if (demo != null) {
-            loadFromSilently(demo);
-        }
-        refresh();
+//        File demo = resolveDemoFile();
+//        if (demo != null) {
+//            loadFromSilently(demo);
+//        }
+//        refresh();
 
         Scene scene = new Scene(root, 1040, 620);
         stage.setTitle("Электронная очередь поликлиники");
@@ -226,14 +224,14 @@ public final class App extends Application {
         } catch (IllegalArgumentException error) {
             showError("Проверьте поля", error.getMessage());
         } catch (DuplicateTicketException error) {
-            showError("Дубликат карты", error.getMessage());
+            showError("Дубликат талона", error.getMessage());
         }
     }
 
     private void editSelected() {
         Ticket selected = requireSelected();
         if (selected == null) return;
-        if (selected instanceof ClosedTicket) {
+        if (!selected.canEdit()) {
             showError("Закрытый талон", "Закрытые талоны доступны только для просмотра.");
             return;
         }
@@ -246,6 +244,9 @@ public final class App extends Application {
             });
         } catch (IllegalArgumentException error) {
             showError("Проверьте поля", error.getMessage());
+        } catch (java.util.NoSuchElementException | UnsupportedOperationException error) {
+            refresh();
+            showError("Изменение невозможно", error.getMessage());
         }
     }
 
@@ -347,7 +348,7 @@ public final class App extends Application {
                 return;
             }
 
-            addAllTicketsInBackground(tickets, count);
+            addAllTicketsInBackground(tickets, count, false);
         });
 
         task.setOnFailed(e -> {
@@ -457,7 +458,7 @@ public final class App extends Application {
             }
 
             SerializerResult loaded = task.getValue();
-            if (loaded == null || loaded.tickets().isEmpty()) {
+            if (loaded == null) {
                 cleanup();
                 return;
             }
@@ -491,15 +492,9 @@ public final class App extends Application {
                 }
             }
 
-            if (replace) {
-                service.clearAll();
-            }
+            addAllTicketsInBackground(loaded.tickets().toArray(new Ticket[0]), loaded.tickets().size(), replace);
 
-            addAllTicketsInBackground(loaded.tickets().toArray(new Ticket[0]), loaded.tickets().size());
-
-            if (serializer instanceof CsvDataSerializer csvSer && csvSer.getLastResult() != null) {
-                warnIfNeeded(csvSer.getLastResult());
-            }
+            warnIfNeeded(loaded);
         });
 
         task.setOnFailed(e -> {
@@ -531,7 +526,7 @@ public final class App extends Application {
         currentThread.start();
     }
 
-    private void addAllTicketsInBackground(Ticket[] tickets, int totalCount) {
+    private void addAllTicketsInBackground(Ticket[] tickets, int totalCount, boolean replace) {
         if (cancelled) {
             cleanup();
             return;
@@ -539,38 +534,12 @@ public final class App extends Application {
 
         addPhase = true;
 
-        Task<AddResult> addTask = new Task<>() {
+        Task<QueueService.ImportResult> addTask = new Task<>() {
             @Override
-            protected AddResult call() {
-                List<Ticket> addedQueue = new ArrayList<>();
-                List<ClosedTicket> addedArchive = new ArrayList<>();
-                int duplicates = 0;
-
-                for (int i = 0; i < tickets.length; i++) {
-                    if (cancelled) {
-                        for (Ticket t : addedQueue) service.removeByCardNumber(t.getCardNumber());
-                        for (ClosedTicket c : addedArchive) service.removeFromArchive(c.getId());
-                        return new AddResult(0, 0, 0, true);
-                    }
-
-                    Ticket t = tickets[i];
-                    if (t instanceof ClosedTicket closed) {
-                        service.addToArchive(closed);
-                        addedArchive.add(closed);
-                    } else {
-                        try {
-                            service.add(t);
-                            addedQueue.add(t);
-                        } catch (DuplicateTicketException e) {
-                            duplicates++;
-                        }
-                    }
-
-                    if (i % 500 == 0 || i == tickets.length - 1) {
-                        updateProgress(i + 1, tickets.length);
-                    }
-                }
-                return new AddResult(addedQueue.size(), addedArchive.size(), duplicates, false);
+            protected QueueService.ImportResult call() {
+                return service.importTickets(java.util.Arrays.asList(tickets), replace, () -> cancelled, processed -> {
+                    if (processed % 500 == 0 || processed == tickets.length) updateProgress(processed, tickets.length);
+                });
             }
         };
 
@@ -580,7 +549,7 @@ public final class App extends Application {
 
         addTask.setOnSucceeded(e -> {
             addPhase = false;
-            AddResult result = addTask.getValue();
+            QueueService.ImportResult result = addTask.getValue();
             service.printStructure();
 
             Platform.runLater(() -> {
@@ -688,7 +657,8 @@ public final class App extends Application {
         Ticket[] snapshots = service.snapshot();
         table.refresh(snapshots);
         archiveTable.refresh(service.closedSnapshot());
-        heapVisualizer.draw(snapshots, service.getLastVisited());
+        QueueService.HeapView heap = service.heapView();
+        heapVisualizer.draw(heap.tickets(), heap.visited());
 
         statusLabel.setText("Очередь: %d · Архив: %d".formatted(
                 service.queueSize(), service.archiveSize()));
@@ -728,7 +698,7 @@ public final class App extends Application {
         return chooser.showOpenDialog(table.getScene().getWindow());
     }
 
-    private void warnIfNeeded(CsvLoadResult loaded) {
+    private void warnIfNeeded(SerializerResult loaded) {
         List<CsvRowError> errors = loaded.errors();
         if (errors.isEmpty()) return;
 

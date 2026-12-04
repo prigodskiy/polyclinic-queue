@@ -112,6 +112,6 @@ public final class TicketTable extends TableView<Ticket> {
 
     public boolean isEditableSelected() {
         Ticket selected = getSelectionModel().getSelectedItem();
-        return selected != null && !(selected instanceof ClosedTicket);
+        return selected != null && selected.canEdit();
     }
 }

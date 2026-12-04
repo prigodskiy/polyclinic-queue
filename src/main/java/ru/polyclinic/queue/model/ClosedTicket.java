@@ -19,6 +19,7 @@ public final class ClosedTicket extends Ticket implements java.io.Serializable {
             @com.fasterxml.jackson.annotation.JsonProperty("phoneNumber") String phoneNumber,
             @com.fasterxml.jackson.annotation.JsonProperty("policyNumber") String policyNumber,
             @com.fasterxml.jackson.annotation.JsonProperty("takenAt") LocalDateTime takenAt,
+            @com.fasterxml.jackson.annotation.JsonAlias("addressOrNull")
             @com.fasterxml.jackson.annotation.JsonProperty("address") String address) {
         super(id, cardNumber, fullName, office, urgency, phoneNumber, policyNumber, takenAt);
         this.address = (address == null || address.isBlank()) ? null : address.strip();
@@ -29,6 +30,10 @@ public final class ClosedTicket extends Ticket implements java.io.Serializable {
         return TicketType.CLOSED;
     }
 
+    @Override
+    public boolean canEdit() { return false; }
+
+    @com.fasterxml.jackson.annotation.JsonProperty("address")
     public String getAddressOrNull() {
         return address;
     }
