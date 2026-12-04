@@ -34,13 +34,15 @@ public class Benchmark {
     private static String testStore(TicketQueueStore<Ticket> store, Ticket[] tickets) {
         long t1 = System.nanoTime();
         for (Ticket t : tickets) {
-            try { store.add(t); } catch (Exception ignored) {}
+            store.add(t);
         }
         long addTime = (System.nanoTime() - t1) / 1_000_000;
 
         long t2 = System.nanoTime();
         for (int i = 0; i < 1000; i++) {
-            store.findByCardNumber(tickets[i].getCardNumber());
+            if (store.findByCardNumber(tickets[i].getCardNumber()) == null) {
+                throw new IllegalStateException("Ticket missing from store: " + tickets[i].getCardNumber());
+            }
         }
         long searchTime = (System.nanoTime() - t2) / 1_000_000;
 
@@ -70,7 +72,11 @@ public class Benchmark {
         long addTime = (System.nanoTime() - t1) / 1_000_000;
 
         long t2 = System.nanoTime();
-        for (int i = 0; i < 1000; i++) pq.contains(tickets[i]);
+        for (int i = 0; i < 1000; i++) {
+            if (!pq.contains(tickets[i])) {
+                throw new IllegalStateException("Ticket missing from PriorityQueue: " + tickets[i].getCardNumber());
+            }
+        }
         long searchTime = (System.nanoTime() - t2) / 1_000_000;
 
         long t3 = System.nanoTime();
